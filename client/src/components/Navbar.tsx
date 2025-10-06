@@ -4,18 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useUser } from "@/contexts/UserContext";
 
-interface NavbarProps {
-  currentUser?: {
-    id: string;
-    username: string;
-    avatar?: string;
-  };
-}
-
-export default function Navbar({ currentUser }: NavbarProps) {
+export default function Navbar() {
   const [location] = useLocation();
   const { theme, toggleTheme } = useTheme();
+  const { user } = useUser();
 
   return (
     <nav className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
@@ -62,7 +56,7 @@ export default function Navbar({ currentUser }: NavbarProps) {
               </Link>
             </Button>
 
-            {currentUser && (
+            {user && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -85,18 +79,18 @@ export default function Navbar({ currentUser }: NavbarProps) {
               )}
             </Button>
 
-            {currentUser ? (
+            {user ? (
               <Button
                 variant="ghost"
                 size="icon"
                 asChild
-                className={location === `/profile/${currentUser.id}` ? "bg-accent" : ""}
+                className={location === `/profile/${user.id}` ? "bg-accent" : ""}
                 data-testid="button-nav-profile"
               >
-                <Link href={`/profile/${currentUser.id}`}>
+                <Link href={`/profile/${user.id}`}>
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src={currentUser.avatar} />
-                    <AvatarFallback>{currentUser.username[0].toUpperCase()}</AvatarFallback>
+                    <AvatarImage src={user.avatar} />
+                    <AvatarFallback>{user.username[0].toUpperCase()}</AvatarFallback>
                   </Avatar>
                 </Link>
               </Button>

@@ -3,6 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useUser } from "@/contexts/UserContext";
+import { useToast } from "@/hooks/use-toast";
 
 interface PostCardProps {
   post: {
@@ -23,16 +27,53 @@ interface PostCardProps {
 }
 
 export default function PostCard({ post }: PostCardProps) {
+  const { user } = useUser();
+  const { toast } = useToast();
   const [isLiked, setIsLiked] = useState(post.isLiked || false);
   const [isSaved, setIsSaved] = useState(post.isSaved || false);
   const [likes, setLikes] = useState(post.likes);
 
+  const likeMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/posts/${post.id}/like`);
+      return await res.json();
+    },
+    onSuccess: (data) => {
+      setIsLiked(data.isLiked);
+      setLikes(data.likes);
+    },
+    onError: () => {
+      toast({
+        title: "Failed to update like",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleLike = () => {
-    setIsLiked(!isLiked);
-    setLikes(isLiked ? likes - 1 : likes + 1);
+    if (!user) {
+      toast({
+        title: "Please log in",
+        description: "You need to be logged in to like posts.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    likeMutation.mutate();
   };
 
   const handleSave = () => {
+    if (!user) {
+      toast({
+        title: "Please log in",
+        description: "You need to be logged in to save posts.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     setIsSaved(!isSaved);
   };
 
@@ -84,6 +125,7 @@ export default function PostCard({ post }: PostCardProps) {
               onClick={handleLike}
               className={isLiked ? "text-destructive" : ""}
               data-testid={`button-like-${post.id}`}
+              disabled={likeMutation.isPending}
             >
               <Heart className={`h-5 w-5 ${isLiked ? "fill-current" : ""}`} />
             </Button>

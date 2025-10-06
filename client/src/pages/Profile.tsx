@@ -1,52 +1,84 @@
 import { useRoute } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Settings, Grid, Bookmark } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import PostCard from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import femaleAvatar from "@assets/generated_images/Female_user_avatar_profile_267cb720.png";
-import landscapeImage from "@assets/generated_images/Sample_post_landscape_image_9c283072.png";
+import { useUser } from "@/contexts/UserContext";
+
+interface ProfileUser {
+  id: string;
+  username: string;
+  fullName?: string;
+  bio?: string;
+  avatar?: string;
+  followerCount: number;
+  followingCount: number;
+  postCount: number;
+}
+
+interface Post {
+  id: string;
+  userId: string;
+  content: string;
+  image?: string;
+  createdAt: string;
+  author: {
+    id: string;
+    username: string;
+    fullName?: string;
+    avatar?: string;
+  };
+  likes: number;
+  comments: number;
+  isLiked: boolean;
+}
 
 export default function Profile() {
   const [, params] = useRoute("/profile/:id");
   const profileId = params?.id;
+  const { user: currentUser } = useUser();
 
-  const currentUser = {
-    id: "1",
-    username: "sarah_chen",
-    avatar: femaleAvatar,
+  const { data: profileUser } = useQuery<ProfileUser>({
+    queryKey: ["/api", "users", profileId],
+    enabled: !!profileId,
+  });
+
+  const { data: userPosts = [] } = useQuery<Post[]>({
+    queryKey: ["/api", "users", profileId, "posts"],
+    enabled: !!profileId,
+  });
+
+  const isOwnProfile = currentUser?.id === profileId;
+
+  const formatTimestamp = (timestamp: string) => {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const days = Math.floor(hours / 24);
+
+    if (days > 0) return `${days} day${days > 1 ? 's' : ''} ago`;
+    if (hours > 0) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+    return 'Just now';
   };
 
-  const profileUser = {
-    id: profileId || "1",
-    username: "sarah_chen",
-    fullName: "Sarah Chen",
-    bio: "Photography enthusiast | Travel lover | Tech geek\n📍 San Francisco, CA",
-    avatar: femaleAvatar,
-    posts: 42,
-    followers: 1234,
-    following: 567,
-  };
-
-  const isOwnProfile = currentUser.id === profileUser.id;
-
-  const userPosts = [
-    {
-      id: "1",
-      author: profileUser,
-      content: "Just captured this stunning sunset during my hike today. Nature never fails to amaze me! 🌄",
-      image: landscapeImage,
-      likes: 234,
-      comments: 18,
-      timestamp: "2 hours ago",
-      isLiked: true,
-    },
-  ];
+  if (!profileUser) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <div className="text-center py-12">
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar currentUser={currentUser} />
+      <Navbar />
       <main className="mx-auto max-w-4xl">
         <div className="p-6 border-b">
           <div className="flex flex-col md:flex-row gap-6 items-start md:items-center">
@@ -75,29 +107,33 @@ export default function Profile() {
               <div className="flex gap-6 mb-4">
                 <div className="text-center">
                   <p className="font-bold" data-testid="text-posts-count">
-                    {profileUser.posts}
+                    {profileUser.postCount}
                   </p>
                   <p className="text-sm text-muted-foreground">posts</p>
                 </div>
                 <button className="text-center hover-elevate rounded-md px-2">
                   <p className="font-bold" data-testid="text-followers-count">
-                    {profileUser.followers}
+                    {profileUser.followerCount}
                   </p>
                   <p className="text-sm text-muted-foreground">followers</p>
                 </button>
                 <button className="text-center hover-elevate rounded-md px-2">
                   <p className="font-bold" data-testid="text-following-count">
-                    {profileUser.following}
+                    {profileUser.followingCount}
                   </p>
                   <p className="text-sm text-muted-foreground">following</p>
                 </button>
               </div>
 
               <div>
-                <p className="font-semibold mb-1">{profileUser.fullName}</p>
-                <p className="text-sm whitespace-pre-line" data-testid="text-bio">
-                  {profileUser.bio}
-                </p>
+                {profileUser.fullName && (
+                  <p className="font-semibold mb-1">{profileUser.fullName}</p>
+                )}
+                {profileUser.bio && (
+                  <p className="text-sm whitespace-pre-line" data-testid="text-bio">
+                    {profileUser.bio}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -124,11 +160,23 @@ export default function Profile() {
           </TabsList>
 
           <TabsContent value="posts" className="p-6">
-            <div className="space-y-6">
-              {userPosts.map((post) => (
-                <PostCard key={post.id} post={post} />
-              ))}
-            </div>
+            {userPosts.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-muted-foreground">No posts yet</p>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {userPosts.map((post) => (
+                  <PostCard
+                    key={post.id}
+                    post={{
+                      ...post,
+                      timestamp: formatTimestamp(post.createdAt),
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="saved" className="p-6">

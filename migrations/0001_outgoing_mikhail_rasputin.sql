@@ -1,0 +1,1 @@
+ALTER TABLE "likes" ADD CONSTRAINT "likes_user_id_post_id_unique" UNIQUE("user_id","post_id");
